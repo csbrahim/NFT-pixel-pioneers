@@ -8,10 +8,7 @@ import {DevOpsTools} from "foundry-devops/src/DevOpsTools.sol";
 /// @notice Enables public sale on the most recently deployed contract
 contract EnablePublicSale is Script {
     function run() external {
-        address mostRecentlyDeployed = DevOpsTools.get_most_recent_deployment(
-            "PixelPioneers",
-            block.chainid
-        );
+        address mostRecentlyDeployed = DevOpsTools.get_most_recent_deployment("PixelPioneers", block.chainid);
         enablePublicSale(mostRecentlyDeployed);
     }
 
@@ -25,13 +22,10 @@ contract EnablePublicSale is Script {
 
 /// @notice Mints one NFT via public sale on the most recently deployed contract
 contract MintNFT is Script {
-    uint256 public constant MINT_PRICE = 0.05 ether;
+    uint256 public constant MINT_PRICE = 0.01 ether;
 
     function run() external {
-        address mostRecentlyDeployed = DevOpsTools.get_most_recent_deployment(
-            "PixelPioneers",
-            block.chainid
-        );
+        address mostRecentlyDeployed = DevOpsTools.get_most_recent_deployment("PixelPioneers", block.chainid);
         mintNFT(mostRecentlyDeployed);
     }
 
@@ -46,10 +40,7 @@ contract MintNFT is Script {
 /// @notice Reveals the collection on the most recently deployed contract
 contract RevealCollection is Script {
     function run() external {
-        address mostRecentlyDeployed = DevOpsTools.get_most_recent_deployment(
-            "PixelPioneers",
-            block.chainid
-        );
+        address mostRecentlyDeployed = DevOpsTools.get_most_recent_deployment("PixelPioneers", block.chainid);
         revealCollection(mostRecentlyDeployed);
     }
 

@@ -9,7 +9,7 @@ contract HelperConfigTest is Test {
         HelperConfig helperConfig = new HelperConfig();
         HelperConfig.NetworkConfig memory config = helperConfig.getConfig();
 
-        assertEq(config.mintPrice, 0.05 ether);
+        assertEq(config.mintPrice, 0.01 ether);
         assertEq(config.royaltyFeeBps, 500);
         assertEq(config.royaltyReceiver, helperConfig.ANVIL_DEFAULT_ACCOUNT());
         assertEq(config.baseURI, "ipfs://QmRealHash/");
@@ -23,14 +23,11 @@ contract HelperConfigTest is Test {
         HelperConfig helperConfig = new HelperConfig();
         HelperConfig.NetworkConfig memory config = helperConfig.getConfig();
 
-        assertEq(config.mintPrice, 0.05 ether);
+        assertEq(config.mintPrice, 0.01 ether);
         assertEq(config.royaltyFeeBps, 500);
         assertEq(config.baseURI, "ipfs://QmRealHash/");
         // royaltyReceiver should be your sepolia deployer address from HelperConfig
-        assertEq(
-            config.royaltyReceiver,
-            0xadeBd71604AC927D0ca67BDd99a3f9127192aeC9
-        );
+        assertEq(config.royaltyReceiver, 0xadeBd71604AC927D0ca67BDd99a3f9127192aeC9);
     }
 
     function test_MainnetConfigWhenChainIdIsMainnet() public {
@@ -39,7 +36,7 @@ contract HelperConfigTest is Test {
         HelperConfig helperConfig = new HelperConfig();
         HelperConfig.NetworkConfig memory config = helperConfig.getConfig();
 
-        assertEq(config.mintPrice, 0.05 ether);
+        assertEq(config.mintPrice, 0.01 ether);
         assertEq(config.royaltyFeeBps, 500);
         assertEq(config.royaltyReceiver, address(0)); // Placeholder until set
         assertEq(config.baseURI, "ipfs://REPLACE_WITH_REAL_MAINNET_HASH/");
@@ -47,25 +44,22 @@ contract HelperConfigTest is Test {
 
     function test_GetSepoliaConfigDirectly() public {
         HelperConfig helperConfig = new HelperConfig();
-        HelperConfig.NetworkConfig memory config = helperConfig
-            .getSepoliaConfig();
+        HelperConfig.NetworkConfig memory config = helperConfig.getSepoliaConfig();
 
         assertEq(config.royaltyFeeBps, 500);
-        assertEq(config.mintPrice, 0.05 ether);
+        assertEq(config.mintPrice, 0.01 ether);
     }
 
     function test_GetMainnetConfigDirectly() public {
         HelperConfig helperConfig = new HelperConfig();
-        HelperConfig.NetworkConfig memory config = helperConfig
-            .getMainnetConfig();
+        HelperConfig.NetworkConfig memory config = helperConfig.getMainnetConfig();
 
         assertEq(config.royaltyReceiver, address(0));
     }
 
     function test_GetAnvilConfigDirectly() public {
         HelperConfig helperConfig = new HelperConfig();
-        HelperConfig.NetworkConfig memory config = helperConfig
-            .getOrCreateAnvilConfig();
+        HelperConfig.NetworkConfig memory config = helperConfig.getOrCreateAnvilConfig();
 
         assertEq(config.royaltyReceiver, helperConfig.ANVIL_DEFAULT_ACCOUNT());
     }
