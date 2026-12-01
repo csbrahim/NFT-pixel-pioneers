@@ -48,8 +48,8 @@ contract HelperConfig is Script {
     // =============================================================
     function getSepoliaConfig() public pure returns (NetworkConfig memory) {
         return NetworkConfig({
-            baseURI: "ipfs://QmRealHash/",
-            notRevealedURI: "ipfs://QmHiddenBox/hidden.json",
+            baseURI: "ipfs://bafybeibvaovhhrbhydj4fn3ete326tba637x4dyddaep64rjy53ux3jocm/",
+            notRevealedURI: "ipfs://bafybeibvaovhhrbhydj4fn3ete326tba637x4dyddaep64rjy53ux3jocm/hidden.json",
             mintPrice: 0.01 ether,
             royaltyReceiver: 0xadeBd71604AC927D0ca67BDd99a3f9127192aeC9, // Your deployer wallet
             royaltyFeeBps: 500 // 5%

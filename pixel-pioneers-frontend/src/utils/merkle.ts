@@ -1,43 +1,78 @@
-import { MerkleTree } from 'merkletreejs';
-import keccak256 from 'keccak256';
+import { MerkleTree } from "merkletreejs";
+import { keccak256, encodePacked, encodeAbiParameters, getAddress } from "viem";
 
-// List of whitelisted addresses (Include standard dev addresses + placeholder)
+// ─────────────────────────────────────────────────────────────────────────────
+//  Whitelist
+//  • Real wallets of your testers / community only. NEVER use Anvil/Hardhat
+//    default accounts: their private keys are public.
+//  • Any change here changes the Merkle root: the owner must call
+//    setMerkleRoot(getMerkleRoot()) on the contract afterwards.
+// ─────────────────────────────────────────────────────────────────────────────
 export const WHITELIST_ADDRESSES: string[] = [
-  "0xadebd6615b31f13b2e5330386ff00868f722aec9", // User address
-  "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-  "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
-  "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
+  "0xadeBd71604AC927D0ca67BDd99a3f9127192aeC9", // deployer wallet (Sepolia)
+  // "0x...", // tester 2
+  // "0x...", // tester 3
 ];
 
-function hashAddress(address: string): Buffer {
-  // Ensure lowercase address matching ERC-721 Merkle standards
-  return keccak256(address.toLowerCase());
-}
+export const ZERO_ROOT =
+  "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
 
-export function getMerkleTree(): MerkleTree {
-  const leaves = WHITELIST_ADDRESSES.map((addr) => hashAddress(addressToLeaf(addr)));
-  return new MerkleTree(leaves, keccak256, { sortPairs: true });
-}
-
-function addressToLeaf(address: string): string {
-  return address.toLowerCase();
-}
-
-export function getMerkleProof(userAddress: string): `0x${string}`[] {
-  if (!userAddress) return [];
-  
-  const leaves = WHITELIST_ADDRESSES.map((addr) => keccak256(addr.toLowerCase()));
-  const tree = new MerkleTree(leaves, keccak256, { sortPairs: true });
-  
-  const userLeaf = keccak256(userAddress.toLowerCase());
-  const proof = tree.getHexProof(userLeaf);
-  
-  return proof as `0x${string}`[];
-}
-
-export function isAddressWhitelisted(userAddress: string): boolean {
-  if (!userAddress) return false;
-  return WHITELIST_ADDRESSES.some(
-    (addr) => addr.toLowerCase() === userAddress.toLowerCase()
+// ─────────────────────────────────────────────────────────────────────────────
+//  Leaf encoding — MUST match the contract exactly:
+//    keccak256(bytes.concat(keccak256(abi.encode(address))))
+//  encodeAbiParameters replicates abi.encode (32-byte padded). Do NOT use
+//  encodePacked for the address.
+// ─────────────────────────────────────────────────────────────────────────────
+function addressToLeaf(address: string): Buffer {
+  const inner = keccak256(
+    encodeAbiParameters([{ type: "address" }], [address as `0x${string}`])
   );
+  const outer = keccak256(encodePacked(["bytes32"], [inner]));
+  return Buffer.from(outer.slice(2), "hex");
+}
+
+function hashFn(data: Buffer): Buffer {
+  const hex = keccak256(`0x${data.toString("hex")}` as `0x${string}`);
+  return Buffer.from(hex.slice(2), "hex");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Built ONCE (lazily, so SSR never builds it), then reused on every render.
+//  sortPairs: true matches OpenZeppelin's MerkleProof.
+// ─────────────────────────────────────────────────────────────────────────────
+const CHECKSUMMED = WHITELIST_ADDRESSES.map((a) => getAddress(a));
+const WHITELIST_SET = new Set(CHECKSUMMED);
+
+let cachedTree: MerkleTree | null = null;
+function getTree(): MerkleTree {
+  if (!cachedTree) {
+    cachedTree = new MerkleTree(CHECKSUMMED.map(addressToLeaf), hashFn, {
+      sortPairs: true,
+    });
+  }
+  return cachedTree;
+}
+
+export function getMerkleRoot(): `0x${string}` {
+  if (CHECKSUMMED.length === 0) return ZERO_ROOT;
+  return `0x${getTree().getRoot().toString("hex")}`;
+}
+
+export function isAddressWhitelisted(userAddress: string | undefined): boolean {
+  if (!userAddress) return false;
+  try {
+    return WHITELIST_SET.has(getAddress(userAddress));
+  } catch {
+    return false;
+  }
+}
+
+export function getMerkleProof(userAddress: string | undefined): `0x${string}`[] {
+  if (!userAddress || !isAddressWhitelisted(userAddress)) return [];
+  try {
+    const leaf = addressToLeaf(getAddress(userAddress));
+    return getTree().getHexProof(leaf) as `0x${string}`[];
+  } catch {
+    return [];
+  }
 }

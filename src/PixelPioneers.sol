@@ -40,7 +40,7 @@ contract PixelPioneers is ERC721, ERC2981, Ownable2Step, ReentrancyGuard, Pausab
     // =========================================================
     //  CONSTANTS & IMMUTABLES
     // =========================================================
-    uint256 public constant MAX_SUPPLY = 1000;
+    uint256 public constant MAX_SUPPLY = 300;
     /// @notice Maximum NFTs a single wallet can mint during the public sale (per-wallet cap).
     uint256 public constant MAX_PUBLIC_MINT_PER_WALLET = 5;
     /// @notice Royalty hard cap: 1000 bps = 10%.

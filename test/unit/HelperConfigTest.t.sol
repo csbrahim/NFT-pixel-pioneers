@@ -17,7 +17,6 @@ contract HelperConfigTest is Test {
     }
 
     function test_SepoliaConfigWhenChainIdIsSepolia() public {
-        // Simulate Sepolia chain ID
         vm.chainId(11155111);
 
         HelperConfig helperConfig = new HelperConfig();
@@ -25,8 +24,10 @@ contract HelperConfigTest is Test {
 
         assertEq(config.mintPrice, 0.01 ether);
         assertEq(config.royaltyFeeBps, 500);
-        assertEq(config.baseURI, "ipfs://QmRealHash/");
-        // royaltyReceiver should be your sepolia deployer address from HelperConfig
+        assertEq(config.baseURI, "ipfs://bafybeibvaovhhrbhydj4fn3ete326tba637x4dyddaep64rjy53ux3jocm/");
+        assertEq(
+            config.notRevealedURI, "ipfs://bafybeibvaovhhrbhydj4fn3ete326tba637x4dyddaep64rjy53ux3jocm/hidden.json"
+        );
         assertEq(config.royaltyReceiver, 0xadeBd71604AC927D0ca67BDd99a3f9127192aeC9);
     }
 
