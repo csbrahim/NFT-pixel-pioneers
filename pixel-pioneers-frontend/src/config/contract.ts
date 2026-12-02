@@ -2,7 +2,7 @@
 // (Project → Settings → Environment Variables), then redeploy the frontend.
 // The fallback is the last Sepolia deployment — update it after redeploying the contract.
 export const PIXEL_PIONEERS_ADDRESS = (process.env.NEXT_PUBLIC_CONTRACT_ADDRESS ??
-  "0xDaC5731C8a53DE66f2c5f43BBCA065CF53EfB854") as `0x${string}`;
+  "0xcfc63742ce0940ca31330fd39F0f2080F1B80b7A") as `0x${string}`;
 
 // ─── ABI ──────────────────────────────────────────────────────────────────────
 // Keep in sync with src/PixelPioneers.sol (regenerate from out/PixelPioneers.sol/PixelPioneers.json
