@@ -2,6 +2,8 @@
 
 .PHONY: all clean build test test-unit test-integration coverage snapshot format anvil install update deploy deploy-sepolia enable-sale mint reveal help
 
+SEPOLIA_CONTRACT := 0xcfc63742ce0940ca31330fd39F0f2080F1B80b7A
+
 DEFAULT_ANVIL_KEY := 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 
 help:
@@ -71,14 +73,18 @@ endif
 deploy:
 	@forge script script/DeployPixelPioneers.s.sol:DeployPixelPioneers $(NETWORK_ARGS)
 
+DEPLOYER_ADDRESS := 0xadeBd71604AC927D0ca67BDd99a3f9127192aeC9
+
 deploy-sepolia:
 	@forge script script/DeployPixelPioneers.s.sol:DeployPixelPioneers \
 		--rpc-url $(SEPOLIA_RPC_URL) \
-		--private-key $(PRIVATE_KEY) \
+		--account deployer \
+		--sender $(DEPLOYER_ADDRESS) \
 		--broadcast \
 		--verify \
 		--etherscan-api-key $(ETHERSCAN_API_KEY) \
-		-vvvv
+		--gas-estimate-multiplier 200 \
+		-vvv
 
 # -----------------------------
 # Post-deploy interactions
