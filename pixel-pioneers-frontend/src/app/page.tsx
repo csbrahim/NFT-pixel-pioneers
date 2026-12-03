@@ -32,6 +32,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { MyPioneers } from "@/components/MyPioneers";
 
 // ─── Shared contract ref ──────────────────────────────────────────────────────
 const CONTRACT = {
@@ -613,6 +614,9 @@ export default function Home() {
           )}
         </div>
       </div>
+
+      {/* ── Wallet gallery ── */}
+      <MyPioneers totalSupply={totalSupply} isRevealed={isRevealed} />
     </main>
   );
 }
