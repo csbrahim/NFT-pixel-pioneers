@@ -237,4 +237,4 @@ MIT
 
 ---
 
-Built by [@csbrahim](https://github.com/csbrahim). Open to freelance smart contract development and security review work.
+Built by [@Babi_Brahim](https://github.com/csbrahim). Open to freelance smart contract development and security review work.
