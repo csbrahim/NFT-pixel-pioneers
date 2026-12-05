@@ -1,184 +1,238 @@
-# Pixel Pioneers
+# Pixel Pioneers — ERC-721 NFT Drop
 
-Production-style **ERC-721 NFT drop** contract built with **Solidity** and **Foundry**.
+A complete NFT drop built end to end: a security-focused Solidity contract, a Foundry test suite with fuzz and invariant tests, and a Next.js mint site wired to the live testnet deployment.
 
-Includes whitelist presale (Merkle proofs), public sale, delayed reveal, ERC-2981 royalties, and a full unit + integration test suite with **100% line coverage** on the core contract.
+![Solidity](https://img.shields.io/badge/Solidity-0.8.35-363636?logo=solidity)
+![Foundry](https://img.shields.io/badge/Built%20with-Foundry-orange)
+![Network](https://img.shields.io/badge/Network-Sepolia%20testnet-blue)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-**Live (Sepolia):** [`0xCBAd8e8b77992de82D7D69230f56Df8F6e174803`](https://sepolia.etherscan.io/address/0xCBAd8e8b77992de82D7D69230f56Df8F6e174803#code) · Verified on Etherscan  
-**Frontend App (Vercel):** [pixel-pioneers-nft.vercel.app](https://pixel-pioneers-nft.vercel.app)
+|                |                                                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Live demo**  | https://nft-pixel-pioneers.vercel.app/ (Sepolia testnet, needs a wallet with Sepolia ETH)                                                               |
+| **Contract**   | [`0xcfc63742ce0940ca31330fd39F0f2080F1B80b7A`](https://sepolia.etherscan.io/address/0xcfc63742ce0940ca31330fd39F0f2080F1B80b7A) (verified on Etherscan) |
+| **Collection** | 300 tokens, mint price 0.01 ETH, 5% royalties                                                                                                           |
+
+![Pixel Pioneers mint page](docs/screenshot-mint.png)
+
+> **Status:** testnet demo. The contract has been self-reviewed and heavily tested but has **not** been professionally audited. Do not deploy it to mainnet with real funds without an independent audit.
 
 ---
 
 ## Features
 
-| Feature               | Implementation                                                    |
-| --------------------- | ----------------------------------------------------------------- |
-| **ERC-721**           | OpenZeppelin `ERC721` + `_safeMint`                               |
-| **Presale whitelist** | Merkle proofs via `MerkleProof.verify` (no on-chain address list) |
-| **Public sale**       | Payable `publicMint()` with supply + price checks                 |
-| **Delayed reveal**    | Shared placeholder URI until `setRevealed(true)`                  |
-| **Royalties**         | ERC-2981 default royalty (basis points)                           |
-| **Access control**    | OpenZeppelin `Ownable`                                            |
-| **Security**          | Custom errors, CEI pattern, `ReentrancyGuard`, pull withdrawals   |
-| **Tooling**           | Foundry scripts, `HelperConfig`, Makefile, gas snapshots          |
+**Smart contract (`src/PixelPioneers.sol`)**
+
+- **Merkle-proof presale**: one mint per whitelisted address, double-hashed leaves.
+- **Public sale** with a per-wallet cap (5) and a **batch mint** (up to 5 per transaction).
+- **Overpayment refunds**: users are charged exactly the mint price.
+- **Delayed reveal** with hidden metadata, then a one-way `freezeMetadata()` that is only possible _after_ reveal (the collection can never be frozen in the hidden state).
+- **ERC-2981 royalties**, hard-capped at 10%.
+- **ERC-4906** metadata update events, so marketplaces refresh after reveal.
+- **Ownable2Step** ownership transfer, `renounceOwnership()` disabled.
+- **Pausable** minting and **ReentrancyGuard** on every state-changing payable function.
+- Checks-effects-interactions ordering, custom errors, immutable mint price.
+
+**Frontend (`pixel-pioneers-frontend/`)**
+
+- Wallet connection with RainbowKit, contract reads and writes with wagmi + viem.
+- Reads the on-chain Merkle root and compares it with the site's whitelist: the presale button is disabled when they differ.
+- Network guard: every call is pinned to Sepolia, with a one-click "Switch to Sepolia".
+- "Mint Successful" is shown only when the transaction receipt says `success`; reverted transactions show a clear error with an Etherscan link.
+- Human-readable decoding of the contract's custom errors.
+- **My Pioneers** gallery: lists the connected wallet's tokens and loads images from IPFS with gateway fallback.
 
 ---
 
 ## Architecture
 
-```text
-pixel-pioneers/
-├── src/
-│   └── PixelPioneers.sol
-├── script/
-│   ├── DeployPixelPioneers.s.sol
-│   ├── HelperConfig.s.sol
-│   └── Interactions.s.sol
+```mermaid
+flowchart LR
+    U[User wallet] --> W[Next.js app<br/>wagmi + viem + RainbowKit]
+    W -->|read / write| C[PixelPioneers.sol<br/>Sepolia]
+    C -->|tokenURI| M[Metadata JSON<br/>IPFS]
+    M --> I[Images<br/>IPFS]
+    W -->|fetch metadata| M
+```
+
+```
+.
+├── src/                      # PixelPioneers.sol
+├── script/                   # Deploy, HelperConfig (per-chain config), Interactions
 ├── test/
-│   ├── unit/
-│   └── integration/
-└── pixel-pioneers-frontend/
-    ├── src/
-    └── package.json
+│   ├── unit/                 # unit, fuzz and hardening tests
+│   ├── integration/          # scripts end to end (mint, reveal)
+│   └── invariant/            # handler-based invariant tests
+├── pixel-pioneers-frontend/  # Next.js app
+│   ├── src/app/page.tsx
+│   ├── src/components/MyPioneers.tsx
+│   ├── src/config/contract.ts   # address + ABI
+│   ├── src/utils/merkle.ts      # whitelist + Merkle tree
+│   └── scripts/generate-metadata.mjs
+├── Makefile
+└── foundry.toml
 ```
 
-```text
-                 ┌─────────────────────────┐
-                 │    PixelPioneers.sol    │
-                 └───────────┬─────────────┘
-           ┌─────────────────┼─────────────────┐
-           ▼                 ▼                 ▼
-     ERC-721 minting   ERC-2981 royalties   Ownable + ReentrancyGuard
-     + tokenURI/reveal   (BPS receiver)     + Merkle whitelist
-```
+---
 
-## Sale Lifecycle
+## Testing
 
-| Phase        | Function                         | Who                                                           |
-| ------------ | -------------------------------- | ------------------------------------------------------------- |
-| **Presale**  | `whitelistMint(bytes32[] proof)` | Whitelisted addresses with valid Merkle proof                 |
-| **Public**   | `publicMint()`                   | Anyone, while public sale is active                           |
-| **Reveal**   | `setRevealed(true)`              | Owner only — switches metadata from placeholder to final URIs |
-| **Withdraw** | `withdraw()`                     | Owner pulls ETH from sales                                    |
+**99 tests, all passing. 100% line, statement, branch and function coverage on `src/PixelPioneers.sol`.**
 
-Default mint price: **0.01 ETH** · Max supply: **1000** · Default royalty: **5% (500 BPS)**
+| Metric     | Result         |
+| ---------- | -------------- |
+| Lines      | 100% (110/110) |
+| Statements | 100% (129/129) |
+| Branches   | 100% (27/27)   |
+| Functions  | 100% (23/23)   |
 
-## Quickstart
+What is covered:
 
-### Requirements
-
-1. Foundry
-2. Git
-
-### Setup
+- **Unit tests**: every mint path, every custom error, access control with exact revert selectors, pause, withdraw, royalties, reveal and freeze, two-step ownership.
+- **Fuzz tests**: payment boundaries, batch amounts, per-wallet cap, royalty cap.
+- **Invariant tests** (handler with ghost variables, no pre-filtered calls, collection started 6 tokens before sold out so the supply cap is actually reached):
+  - supply never exceeds `MAX_SUPPLY` and matches the number of successful mints
+  - ETH accounting: `contract balance + withdrawn == minted × mintPrice` (overpayments always refunded)
+  - NFT balances add up to the minted total
+  - per-wallet cap always holds
+- **Adversarial tests**: reentrancy through `onERC721Received`, refund to a contract that rejects ETH, mint to a contract without a receiver, off-by-one on the last token and on batch minting across `MAX_SUPPLY`.
+- **Config tests**: unsupported chains revert, mainnet deployment is blocked while placeholders are present.
 
 ```bash
-git clone <your-repo-url>
-cd pixel-pioneers
-make install
-make build
+forge test
+forge coverage --no-match-coverage "(script|test|lib)" --report summary
 ```
 
-### Environment
+---
 
-Create a `.env` file. Never commit this file.
+## Security design
+
+- Merkle leaves are `keccak256(bytes.concat(keccak256(abi.encode(address))))` (double hash) to avoid second-preimage issues; the frontend encodes leaves the same way.
+- `nonReentrant` on all mint functions and on `withdraw`; state is updated before `_safeMint` and before refunds.
+- `HelperConfig` reverts on unknown chains (no silent fallback to a local config with a publicly known key).
+- `DeployPixelPioneers` refuses to deploy on mainnet with an unset royalty receiver or placeholder metadata URIs.
+- Deployment uses an encrypted Foundry keystore (`--account`), never a private key in `.env`.
+
+### Known limitations
+
+- ERC-2981 royalties are advisory: marketplaces can ignore them.
+- The owner is a single EOA. On mainnet it should be a multisig (for example a Safe).
+- A whitelisted wallet can mint 1 presale token plus up to 5 public tokens if both sales are enabled at the same time.
+- Mint price and max supply are fixed at deploy time.
+- Metadata availability depends on the IPFS pinning service.
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- [Foundry](https://book.getfoundry.sh/getting-started/installation)
+- Node.js 20+ and npm
+- A Sepolia RPC URL and an Etherscan API key (only for deploying)
+
+### Smart contract
 
 ```bash
-SEPOLIA_RPC_URL=https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY
-PRIVATE_KEY=your_burner_testnet_private_key
-ETHERSCAN_API_KEY=your_etherscan_api_key
+git clone https://github.com/csbrahim/NFT-pixel-pioneers.git
+cd NFT-pixel-pioneers
+make install        # installs forge-std, OpenZeppelin, foundry-devops
+forge build
+forge test
 ```
 
-Load the variables:
+Local deployment on Anvil:
 
 ```bash
-source .env
+make anvil          # terminal 1
+make deploy         # terminal 2
 ```
 
-## Tests & Coverage
+### Deploy to Sepolia
 
-```bash
-make test # full suite
-make test-unit # test/unit only
-make test-integration # test/integration only
-make coverage # coverage report (src-focused)
-make snapshot # gas snapshot
+Create a `.env` in the repository root (never commit it):
+
+```
+SEPOLIA_RPC_URL=...
+ETHERSCAN_API_KEY=...
 ```
 
-### Coverage (Core Contract)
-
-| File                               | Lines    | Statements | Branches | Funcs    |
-| ---------------------------------- | -------- | ---------- | -------- | -------- |
-| `src/PixelPioneers.sol`            | **100%** | **100%**   | **100%** | **100%** |
-| `script/HelperConfig.s.sol`        | 100%     | 100%       | 100%     | 100%     |
-| `script/DeployPixelPioneers.s.sol` | 100%     | 100%       | —        | 100%     |
-
-Note: Interactions.s.sol run() helpers rely on DevOpsTools against broadcast artifacts; core interaction logic is covered in integration tests.
-
-## Deployment
-
-### Local (Anvil)
+Import your deployer key into an encrypted keystore once:
 
 ```bash
-
-    # Terminal 1
-
-    make anvil
-
-    # Terminal 2
-
-    make deploy
+cast wallet import deployer --interactive
 ```
 
-### Sepolia (Deploy + Verify)
+Deploy and verify:
 
 ```bash
-
 make deploy-sepolia
 ```
 
-### Interactions via Makefile
+Put the new address in `SEPOLIA_CONTRACT` (top of the `Makefile`), then configure the sale from the owner wallet:
 
 ```bash
-
-make enable-sale ARGS="--network sepolia" # setSaleStates(false, true)
-make mint ARGS="--network sepolia" # publicMint {value: 0.01 ether}
-make reveal ARGS="--network sepolia" # setRevealed(true)
+make cast-set-root ROOT=0x...   # Merkle root of the whitelist (see Frontend section)
+make cast-presale               # open presale
+make cast-public                # open public sale
+make cast-reveal                # reveal the collection
+make cast-supply                # read totalSupply
 ```
 
-Or with cast:
+Once the metadata is verified, the owner can lock it permanently (one-way, only possible after reveal):
 
 ```bash
-
-cast send <CONTRACT> "setSaleStates(bool,bool)" false true --rpc-url $SEPOLIA_RPC_URL --private-key $PRIVATE_KEY
-cast send <CONTRACT> "publicMint()" --value 0.01ether --rpc-url $SEPOLIA_RPC_URL --private-key $PRIVATE_KEY
-cast call <CONTRACT> "tokenURI(uint256)" 0 --rpc-url $SEPOLIA_RPC_URL
+cast send <CONTRACT> "freezeMetadata()" --rpc-url $SEPOLIA_RPC_URL --account deployer
 ```
 
-## Frontend (Next.js)
+### Metadata
 
-The project includes a full-stack Next.js dApp interface (`pixel-pioneers-frontend/`) built with **Next.js 16**, **React 19**, **Wagmi v2**, **RainbowKit**, and **Tailwind CSS**.
+The 300 images live on IPFS: the local `images/` and `metadata/` folders are git-ignored to keep the repository small. To rebuild the metadata, put your images in `images/` (numbered `1.png` … `300.png`, plus `hidden.png`).
 
-### Running the Frontend
+1. Upload the `images/` folder to IPFS (for example with Pinata) to get the images CID.
+2. Generate the JSON files:
+   ```bash
+   node pixel-pioneers-frontend/scripts/generate-metadata.mjs ./images <IMAGES_CID> ./metadata
+   ```
+3. Upload the `metadata/` folder and put its CID in `script/HelperConfig.s.sol`:
+   ```solidity
+   baseURI: "ipfs://<METADATA_CID>/",
+   notRevealedURI: "ipfs://<METADATA_CID>/hidden.json",
+   ```
+
+### Frontend
 
 ```bash
 cd pixel-pioneers-frontend
 npm install
-npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser to interact with the minting interface, connect your wallet via RainbowKit, check whitelist status with Merkle proofs, and mint NFTs.
+Create `.env.local`:
 
-## Security Best Practices
+```
+NEXT_PUBLIC_CONTRACT_ADDRESS=0x...
+NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=...
+```
 
-- **CEI Pattern:** All state changes occur before external calls and `_safeMint`.
-- **Custom Errors:** Gas-efficient, typed error reverts.
-- **ReentrancyGuard:** Implemented on payable mint and withdrawal logic.
-- **Pull Payments:** Secure owner withdrawal using low-level `call{value: ...}("")` with explicit success checks.
-- **Merkle Whitelist:** Off-chain verification saves on-chain storage costs.
+```bash
+npm run dev      # http://localhost:3000
+npm run build
+```
 
-This is an educational / portfolio contract. Audit before any mainnet use with real funds.
+The whitelist lives in `src/utils/merkle.ts`. After changing it, the owner must call `setMerkleRoot` with the new root, otherwise the site disables the presale button.
+
+---
+
+## Tech stack
+
+Solidity 0.8.35 · Foundry (forge, cast, anvil) · OpenZeppelin Contracts v5 · Next.js · React · TypeScript · Tailwind CSS · wagmi · viem · RainbowKit · merkletreejs · IPFS (Pinata) · Vercel
+
+---
 
 ## License
 
 MIT
+
+---
+
+Built by [@Babi_Brahim](https://github.com/csbrahim). Open to freelance smart contract development and security review work.
