@@ -20,3 +20,7 @@ docs/
 !.env.example
 broadcast/
 lib/
+
+# NFT assets (hosted on IPFS)
+images/
+metadata/
