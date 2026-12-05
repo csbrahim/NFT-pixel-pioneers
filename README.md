@@ -107,6 +107,8 @@ forge coverage --no-match-coverage "(script|test|lib)" --report summary
 
 ## Security design
 
+The full self-review report (findings, severity, what was fixed and what is still open) is in [AUDIT.md](AUDIT.md).
+
 - Merkle leaves are `keccak256(bytes.concat(keccak256(abi.encode(address))))` (double hash) to avoid second-preimage issues; the frontend encodes leaves the same way.
 - `nonReentrant` on all mint functions and on `withdraw`; state is updated before `_safeMint` and before refunds.
 - `HelperConfig` reverts on unknown chains (no silent fallback to a local config with a publicly known key).
@@ -235,4 +237,4 @@ MIT
 
 ---
 
-Built by [@Babi_Brahim](https://github.com/csbrahim). Open to freelance smart contract development and security review work.
+Built by [@csbrahim](https://github.com/csbrahim). Open to freelance smart contract development and security review work.
