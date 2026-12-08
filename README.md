@@ -86,6 +86,8 @@ flowchart LR
 | Branches   | 100% (27/27)   |
 | Functions  | 100% (23/23)   |
 
+![Test results](docs/screenshot-tests.png)
+
 What is covered:
 
 - **Unit tests**: every mint path, every custom error, access control with exact revert selectors, pause, withdraw, royalties, reveal and freeze, two-step ownership.
