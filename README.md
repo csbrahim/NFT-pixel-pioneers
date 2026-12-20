@@ -225,6 +225,8 @@ npm run build
 
 The whitelist lives in `src/utils/merkle.ts`. After changing it, the owner must call `setMerkleRoot` with the new root, otherwise the site disables the presale button.
 
+The frontend is built with Next.js 16, which supports Chrome, Edge and Firefox 111+ and Safari 16.4+. Older devices (for example phones stuck on iOS 15, like the iPhone 7) may show a blank page. On iOS every browser uses the system engine, so switching browsers does not help there.
+
 ---
 
 ## Tech stack
@@ -239,4 +241,4 @@ MIT
 
 ---
 
-Built by [@Babi_Brahim](https://github.com/csbrahim). Open to freelance smart contract development and security review work.
+Built by [@Babi_Brahim](https://github.com/csbrahim). Open to freelance smart contract development work.
